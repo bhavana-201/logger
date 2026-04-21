@@ -1,0 +1,26 @@
+.page-container{
+    min-height: 100vh;
+    padding: 1rem 3rem;
+}
+
+
+
+.content {
+    margin-top: 2rem;
+}
+
+.file-button {
+  background: #198057; 
+  color: #fff;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  cursor: pointer;
+  display: inline-block;
+  font-size: 0.9rem;
+}
+.file-input {
+  width: 0%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
