@@ -1,13 +1,14 @@
-import { VirtualTable, DatePicker, Field, Calendar, Box, Text, IconButton, InformationIcon, ExpandIcon, Modal, ModalHeader, ModalContent, Heading, Button, Table } from "@adaptavant/eds-core"
-import { useContext, useMemo, useState } from "react";
+import { DatePicker, Field, Calendar, Box, Text, InformationIcon, Button } from "@adaptavant/eds-core"
+import { useContext, useMemo, useRef } from "react";
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { context } from "../logContext";
 
 export default function LogTable({ logs }) {
   const { state, dispatch } = useContext(context);
   const selectedDate = state.selectedDate;
   const searchQuery = state.searchQuery;
-  const [selectedLog, setSelectedLog] = useState(null);
-  const pagination = { pageSize: 10 };
+  const parentRef = useRef(null);
+  
   const sortedLogs = useMemo(() => {
     return [...logs].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   }, [logs]);
@@ -32,6 +33,13 @@ export default function LogTable({ logs }) {
     );
   }, [searchQuery, filteredbyDateLogs]);
 
+  const rowVirtualizer = useVirtualizer({
+    count: filteredLogs.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 50,
+    overscan: 6,
+  });
+
   const columnsDef = useMemo(() => ([
     // { header: "Date", accessorKey: "folderDay", size: 150, enableResizing: false },
     { header: "TimeStamp", accessorKey: "timestamp", size: 250, enableResizing: false },
@@ -42,25 +50,9 @@ export default function LogTable({ logs }) {
       accessorKey: "message",
       size: 600,
       enableResizing: false,
-      cell: ({ getValue, row }) => {
+      cell: ({ getValue }) => {
         const msg = getValue();
-        if (!msg || msg.length <= 50) {
-          return <Text className="text-sm font-mono">{msg}</Text>;
-        }
-        return (
-          <Box className="flex items-center gap-2 w-full">
-            <Text className="flex-1 text-sm font-mono truncate">
-              {`${msg.substring(0, 50)}...`}
-            </Text>
-            <IconButton
-              icon={ExpandIcon}
-              size="small"
-              variant="neutralTertiary"
-              onClick={() => setSelectedLog(row.original)}
-              aria-label="View full message"
-            />
-          </Box>
-        );
+        return <Text className="text-sm whitespace-pre-wrap break-words">{msg}</Text>;
       }
     },
   ]), []);
@@ -87,48 +79,72 @@ export default function LogTable({ logs }) {
       </Field >
 
       <Box className="w-full mt-3">
-        <VirtualTable
-          classNames={{
-            table: "table-auto",
-         
-            header: "sticky top-0 z-10",
-            headerCell: "bg-palette-violet-background",
-          }}
-          columns={columnsDef}
-          data={filteredLogs}
-          emptyTemplate={<FallBackTemplate />}
-          rowHeight={50}
-          containerHeight={600}
-          overscanRowCount={8}
-        />
-        {/* <Table columns={columnsDef}
-          data={filteredLogs}
-          emptyTemplate={<FallBackTemplate />} pagination={pagination} /> */}
+        <div
+          ref={parentRef}
+          className="overflow-auto border border-secondary rounded"
+          style={{ height: '600px' }}
+        >
+          {filteredLogs.length === 0 ? (
+            <FallBackTemplate />
+          ) : (
+            <table className="table-auto w-full">
+              <thead className="sticky top-0 z-10 bg-palette-violet-background">
+                <tr>
+                  {columnsDef.map((col) => (
+                    <th
+                      key={col.accessorKey}
+                      className="bg-palette-violet-background text-left p-3  border-b border-secondary"
+                      style={{ width: col.size }}
+                    >
+                      {col.header}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody
+                style={{
+                  height: `${rowVirtualizer.getTotalSize()}px`,
+                  position: 'relative',
+                }}
+              >
 
+                {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+                  const log = filteredLogs[virtualRow.index];
+                  return (
+                    <tr
+                      key={virtualRow.index}
+                      data-index={virtualRow.index}
+                      ref={rowVirtualizer.measureElement}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        transform: `translateY(${virtualRow.start}px)`,
+                      }}
+                      className="text-body-14 border-b border-secondary"
+                    >
+                      {columnsDef.map((col) => (
+                        <td
+                          key={col.accessorKey}
+                          className="p-3"
+                          style={{ width: col.size }}
+                        >
+                          {col.cell ? (
+                            col.cell({ getValue: () => log[col.accessorKey] })
+                          ) : (
+                            <Text className="text-body-14">{log[col.accessorKey]}</Text>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
       </Box>
-
-      <Modal
-        open={Boolean(selectedLog)}
-        onClose={() => setSelectedLog(null)}
-        closeButtonProps={{ label: "Close", onClick: () => setSelectedLog(null) }}
-        titleId="log-message-title"
-        descriptionId="log-message-desc"
-        size={600}
-      >
-        <ModalHeader>
-          <Heading as="h3" className="text-heading-16 font-stronger" id="log-message-title">
-            {selectedLog?.fileName}
-          </Heading>
-        </ModalHeader>
-        <ModalContent>
-          <Text className="text-xs text-secondary mb-2" id="log-message-desc">
-            {selectedLog?.timestamp} · {selectedLog?.category}
-          </Text>
-          <Text className="text-body-*  text-body-14 ">
-            {selectedLog?.message}
-          </Text>
-        </ModalContent>
-      </Modal>
     </>
   );
 }

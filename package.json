@@ -14,6 +14,7 @@
     "@adaptavant/eds-core": "^1.38.0",
     "@adaptavant/eds-fonts": "^1.0.0",
     "@adaptavant/eds-translations": "^1.2.0",
+    "@tanstack/react-virtual": "^3.13.24",
     "nanoid": "^5.1.7",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
