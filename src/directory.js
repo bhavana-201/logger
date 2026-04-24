@@ -7,10 +7,16 @@ function openDirectory(files) {
     const fileMap = new Map();
     for (const file_obj of Object.values(files)) {
         const parts = file_obj.webkitRelativePath.split('/');
-        const key = `${parts[1]}/${parts[2]}`;
-        if (!folderTree[parts[1]])
-            folderTree[parts[1]] = new Set()
-        folderTree[parts[1]].add(parts[2]);
+        if (parts.length < 3) continue;
+        const filename = parts[parts.length - 1];
+        const hour = parts[parts.length - 2];
+        const date = parts[parts.length - 3];
+
+        const key = `${date}/${hour}`;
+
+        if (!folderTree[date])
+            folderTree[date] = new Set()
+        folderTree[date].add(hour);
 
         if (!fileMap.has(key)) {
             fileMap.set(key, []);
@@ -21,7 +27,7 @@ function openDirectory(files) {
 
     const sortedTree = {};
     const sortDays = Object.keys(folderTree).sort((a, b) => new Date(b) - new Date(a));
-    console.log("Sorted days:", sortDays); 
+    console.log("Sorted days:", sortDays);
     for (const day of sortDays) {
         sortedTree[day] = Array.from(folderTree[day]).sort((a, b) => b.localeCompare(a))
     }

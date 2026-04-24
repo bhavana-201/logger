@@ -1,55 +1,73 @@
-import { VirtualTable, DatePicker, Field, Calendar, Box, InformationIcon } from "@adaptavant/eds-core"
-import { useContext, useMemo } from "react";
+import { VirtualTable, DatePicker, Field, Calendar, Box, Text, IconButton, InformationIcon, ExpandIcon, Modal, ModalHeader, ModalContent, Heading, Button, Table } from "@adaptavant/eds-core"
+import { useContext, useMemo, useState } from "react";
 import { context } from "../logContext";
-
-const columnsDef = [
-  //{ header: "Date", accessorKey: "folderDay", size: 150, enableResizing: false },
-  { header: "TimeStamp", accessorKey: "timestamp", size: 200, enableResizing: false },
-  { header: "File Name", accessorKey: "fileName", size: 250, enableResizing: false },
-  { header: "Category", accessorKey: "category", size: 150, enableResizing: false },
-  { header: "Message", accessorKey: "message", size: 500, enableResizing: false, cell : ({ row }) => {
-    const message = row.original.message;
-    if(message.length > 100){
-      return message.slice(0,100) + " ...";
-    }
-    return message;
-  } },
-];
-
 
 export default function LogTable({ logs }) {
   const { state, dispatch } = useContext(context);
   const selectedDate = state.selectedDate;
   const searchQuery = state.searchQuery;
-
+  const [selectedLog, setSelectedLog] = useState(null);
+  const pagination = { pageSize: 10 };
+  const sortedLogs = useMemo(() => {
+    return [...logs].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  }, [logs]);
 
   const filteredbyDateLogs = useMemo(() => {
     if (!selectedDate) {
-      console.log(logs)
-      return logs.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      return sortedLogs;
     }
     const matchDate = selectedDate.toDateString();
-    return logs.filter((log) => {
+    return sortedLogs.filter((log) => {
       const folDate = new Date(log.folderDay);
       return folDate.toDateString() === matchDate;
     });
-  }, [logs, selectedDate]);
+  }, [sortedLogs, selectedDate]);
 
   const filteredLogs = useMemo(() => {
-    if (!searchQuery) {
-      return filteredbyDateLogs;
-    }
+    if (!searchQuery) return filteredbyDateLogs;
     const query = searchQuery.toLowerCase();
-    return filteredbyDateLogs.filter(log => {
-      if (log.fileName.toLowerCase().includes(query) || log.category.toLowerCase().includes(query)) {
-        return log;
-      }
-    });
+    return filteredbyDateLogs.filter(log =>
+      log.fileName.toLowerCase().includes(query) ||
+      log.category.toLowerCase().includes(query)
+    );
   }, [searchQuery, filteredbyDateLogs]);
+
+  const columnsDef = useMemo(() => ([
+    // { header: "Date", accessorKey: "folderDay", size: 150, enableResizing: false },
+    { header: "TimeStamp", accessorKey: "timestamp", size: 250, enableResizing: false },
+    { header: "File Name", accessorKey: "fileName", size: 300, enableResizing: false },
+    { header: "Category", accessorKey: "category", size: 180, enableResizing: false },
+    {
+      header: "Message",
+      accessorKey: "message",
+      size: 600,
+      enableResizing: false,
+      cell: ({ getValue, row }) => {
+        const msg = getValue();
+        if (!msg || msg.length <= 50) {
+          return <Text className="text-sm font-mono">{msg}</Text>;
+        }
+        return (
+          <Box className="flex items-center gap-2 w-full">
+            <Text className="flex-1 text-sm font-mono truncate">
+              {`${msg.substring(0, 50)}...`}
+            </Text>
+            <IconButton
+              icon={ExpandIcon}
+              size="small"
+              variant="neutralTertiary"
+              onClick={() => setSelectedLog(row.original)}
+              aria-label="View full message"
+            />
+          </Box>
+        );
+      }
+    },
+  ]), []);
 
   return (
     <>
-      <Field label="Select a date" style={{ width: '10rem' }}>
+      <Field label="Select a date" labelVisibility="hidden" style={{ display: 'flex', flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: "15px" }}>
         <DatePicker
           style={{ width: '10rem' }}
           calendar={({ close }) => (
@@ -65,19 +83,56 @@ export default function LogTable({ logs }) {
           )}
           formattedValue={selectedDate ? selectedDate.toDateString() : "All Dates"}
         />
-      </Field>
-      <Box className="flex align-center mt-3">
-        <VirtualTable classNames={{
-          header: "sticky top-0 z-10",
-          headerCell: "bg-palette-violet-background",
-        }} columns={columnsDef} data={filteredLogs} emptyTemplate={<FallBackTemplate />}
+        <Button variant="accentSecondary" className="text-positive-secondary border-secondary hover:bg-positive-hover" onClick={() => dispatch({ type: "SELECT_DATE", payload: null })}>Show all Logs</Button>
+      </Field >
+
+      <Box className="w-full mt-3">
+        <VirtualTable
+          classNames={{
+            table: "table-auto",
+         
+            header: "sticky top-0 z-10",
+            headerCell: "bg-palette-violet-background",
+          }}
+          columns={columnsDef}
+          data={filteredLogs}
+          emptyTemplate={<FallBackTemplate />}
           rowHeight={50}
           containerHeight={600}
-          overscanRowCount={8} />
+          overscanRowCount={8}
+        />
+        {/* <Table columns={columnsDef}
+          data={filteredLogs}
+          emptyTemplate={<FallBackTemplate />} pagination={pagination} /> */}
+
       </Box>
+
+      <Modal
+        open={Boolean(selectedLog)}
+        onClose={() => setSelectedLog(null)}
+        closeButtonProps={{ label: "Close", onClick: () => setSelectedLog(null) }}
+        titleId="log-message-title"
+        descriptionId="log-message-desc"
+        size={600}
+      >
+        <ModalHeader>
+          <Heading as="h3" className="text-heading-16 font-stronger" id="log-message-title">
+            {selectedLog?.fileName}
+          </Heading>
+        </ModalHeader>
+        <ModalContent>
+          <Text className="text-xs text-secondary mb-2" id="log-message-desc">
+            {selectedLog?.timestamp} · {selectedLog?.category}
+          </Text>
+          <Text className="text-body-*  text-body-14 ">
+            {selectedLog?.message}
+          </Text>
+        </ModalContent>
+      </Modal>
     </>
-  )
+  );
 }
+
 function FallBackTemplate() {
   return (
     <Box className="flex justify-center text-center p-4 h-[200px]">
@@ -87,25 +142,4 @@ function FallBackTemplate() {
       </Box>
     </Box>
   );
-};
-
-
-/* return obj shape
-{
-  id:
-  timestamp:  "2026-04-08T10:04:40.594",
-  category:   "info",
-  source:     "::Action Dispatched::",
-  fileName:   "main.log",
-  message:    "'USER_AWAY'",
-  folderDay:  "08-Apr-2026",
-  folderHour: "10-00"
 }
-*/
-
-//1. if no search query then the table should show all logs of the selected date
-//  and if not date is selected then show all logs.
-// also need a way for users to clear the date and show all logs
-// errors - 
-// done - 1. its not ahowing 17th logs - soooooo sed brother
-// done - how is the date sorting??????? - sry im dumb - the sort is obv asc or desc and 17 is mid so my bad

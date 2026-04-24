@@ -1,6 +1,6 @@
 import { nanoid } from "nanoid";
 function logParser(log, name, date, hr) {
-    const regex = /(\d{2}\/\d{2}\/\d{2}, \d{2}:\d{2}:\d{2}\.\d+)::(info|warn|error)::([\s\S]+?)(?=[\t\r\n]+\d{2}\/\d{2}\/\d{2}|$)/gm;
+    const regex = /(\d{2}\/\d{2}\/\d{2}, \d{2}:\d{2}:\d{2}\.\d+)::(info|warn|error)::([\s\S]+?)(?=\d{2}\/\d{2}\/\d{2}|$)/g;
     const parsedLogs = [];
     for (const match of log.matchAll(regex)) {
         const headerMessage = match[3] || "";
